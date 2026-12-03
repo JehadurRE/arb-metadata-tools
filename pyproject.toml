@@ -39,7 +39,7 @@ Homepage = "https://github.com/JehadurRE/arb-metadata-tools"
 Documentation = "https://github.com/JehadurRE/arb-metadata-tools#readme"
 Repository = "https://github.com/JehadurRE/arb-metadata-tools"
 "Bug Tracker" = "https://github.com/JehadurRE/arb-metadata-tools/issues"
-Portfolio = "https://portfolio.jehadurre.icu"
+Portfolio = "https://jehadurre.me"
 
 [project.scripts]
 arb-metadata = "add_arb_metadata:main"
