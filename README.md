@@ -28,8 +28,10 @@ When using ARB files for localization, the Google ARB VS Code extension shows wa
 
 These tools automatically add and manage metadata for your ARB files:
 
-1. **add_arb_metadata.py** - Adds empty metadata blocks to all keys
-2. **add_descriptions_intelligently.py** - Intelligently generates contextual descriptions based on key names and values
+1. **`arb-metadata`** (`add_arb_metadata.py`) - Adds empty metadata blocks to all keys
+2. **`arb-descriptions`** (`add_descriptions_intelligently.py`) - Fills in the descriptions of those blocks, using the key names and values
+
+> **Run them in this order.** `arb-descriptions` only fills in metadata blocks that already exist, so on a file with no `@key` entries it updates nothing. Run `arb-metadata` first, then `arb-descriptions`.
 
 ## Features
 
@@ -68,7 +70,7 @@ pip install .
 
 After installation, you can use the command-line tools:
 
-### Basic Metadata Addition
+### Step 1: Add Metadata Blocks
 
 ```bash
 # Process default files (lib/l10n/app_en.arb, lib/l10n/app_bn.arb)
@@ -86,7 +88,7 @@ arb-metadata --version
 
 This adds empty metadata blocks to all keys without metadata.
 
-### Intelligent Description Generation
+### Step 2: Generate Descriptions (run after step 1)
 
 ```bash
 # Process default files
@@ -117,23 +119,39 @@ This generates contextual descriptions based on:
 ```json
 {
   "loginButton": "Login",
-  "enterPassword": "Enter your password"
+  "emailLabel": "Email"
 }
 ```
 
-### After
+### After `arb-metadata app_en.arb`
 ```json
 {
   "loginButton": "Login",
   "@loginButton": {
-    "description": "Button text to login to the application"
+    "description": ""
   },
-  "enterPassword": "Enter your password",
-  "@enterPassword": {
-    "description": "Placeholder text to enter password field"
+  "emailLabel": "Email",
+  "@emailLabel": {
+    "description": ""
   }
 }
 ```
+
+### After `arb-descriptions app_en.arb`
+```json
+{
+  "loginButton": "Login",
+  "@loginButton": {
+    "description": "Text: 'Login'"
+  },
+  "emailLabel": "Email",
+  "@emailLabel": {
+    "description": "Label for email input field"
+  }
+}
+```
+
+The descriptions are drafts generated from patterns, so review them and edit where needed.
 
 ## Configuration
 
@@ -143,15 +161,14 @@ The tools look for ARB files in the standard Flutter location: `lib/l10n/`
 
 ### For Custom Paths
 
-Edit the file paths in the scripts to match your project structure:
+Pass the file paths on the command line:
 
-```python
-arb_files = [
-    'lib/l10n/app_en.arb',
-    'lib/l10n/app_bn.arb',
-    # Add more ARB files as needed
-]
+```bash
+arb-metadata path/to/app_en.arb path/to/app_fr.arb
+arb-descriptions path/to/app_en.arb path/to/app_fr.arb
 ```
+
+If you run the scripts directly from a clone instead of installing, you can edit the default `arb_files` list in the scripts.
 
 ## Pattern Recognition
 
@@ -197,7 +214,7 @@ MIT License - see LICENSE file for details
 [![GitHub](https://img.shields.io/badge/GitHub-JehadurRE-black?style=flat&logo=github)](https://github.com/JehadurRE)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-jehadurre-blue?style=flat&logo=linkedin)](https://www.linkedin.com/in/jehadurre)
 [![Twitter](https://img.shields.io/badge/Twitter-JehadurRE-blue?style=flat&logo=twitter)](https://x.com/JehadurRE)
-[![Portfolio](https://img.shields.io/badge/Portfolio-jehadurre.icu-green?style=flat&logo=google-chrome)](https://portfolio.jehadurre.icu)
+[![Portfolio](https://img.shields.io/badge/Portfolio-jehadurre.me-green?style=flat&logo=google-chrome)](https://jehadurre.me)
 [![Email](https://img.shields.io/badge/Email-emran.jehadur@gmail.com-red?style=flat&logo=gmail)](mailto:emran.jehadur@gmail.com)
 
 </div>
@@ -212,5 +229,5 @@ If you find this tool helpful, please ⭐ star the repository!
 
 ## Related
 
-- [Flutter Internationalization](https://docs.flutter.dev/development/accessibility-and-localization/internationalization)
+- [Flutter Internationalization](https://docs.flutter.dev/ui/internationalization)
 - [ARB Format Specification](https://github.com/google/app-resource-bundle)

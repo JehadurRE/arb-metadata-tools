@@ -21,7 +21,7 @@ setup(
         "Bug Tracker": "https://github.com/JehadurRE/arb-metadata-tools/issues",
         "Documentation": "https://github.com/JehadurRE/arb-metadata-tools#readme",
         "Source Code": "https://github.com/JehadurRE/arb-metadata-tools",
-        "Portfolio": "https://portfolio.jehadurre.icu",
+        "Portfolio": "https://jehadurre.me",
     },
     packages=find_packages(),
     py_modules=["add_arb_metadata", "add_descriptions_intelligently"],
