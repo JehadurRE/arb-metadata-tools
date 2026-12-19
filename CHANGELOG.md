@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `--check` flag on both `arb-metadata` and `arb-descriptions`: a dry run for CI that reports keys missing metadata or a description, exits non-zero when any are found, and never modifies files
+- `--fill-missing-descriptions` flag on `arb-descriptions`: also add a description to existing `@key` blocks that have none (e.g. placeholder-only blocks), preserving `placeholders` and other metadata fields exactly. Default behaviour is unchanged
+- Test suite (`python -m unittest discover -s tests`)
+
 ## [1.1.0] - 2025-01-01
 
 ### Added

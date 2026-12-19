@@ -41,6 +41,8 @@ These tools automatically add and manage metadata for your ARB files:
 - ✅ Supports multiple ARB files
 - ✅ Pattern-based description generation
 - ✅ Handles bilingual keys (e.g., `*Bn` for Bengali)
+- ✅ `--check` dry run for CI: fails when a key is missing metadata or a description, without modifying files
+- ✅ `--fill-missing-descriptions` fills placeholder-only `@key` blocks, leaving `placeholders` untouched
 
 ## Installation
 
@@ -79,6 +81,10 @@ arb-metadata
 # Process specific files
 arb-metadata path/to/file1.arb path/to/file2.arb
 
+# CI dry run: report keys missing metadata or a description,
+# exit non-zero if any are found, modify nothing
+arb-metadata --check path/to/file.arb
+
 # Show help
 arb-metadata --help
 
@@ -99,6 +105,13 @@ arb-descriptions path/to/file1.arb path/to/file2.arb
 
 # Show each description being added (verbose mode)
 arb-descriptions --verbose path/to/file.arb
+
+# Also fill @key blocks that have no description at all, e.g.
+# placeholder-only blocks (placeholders are preserved exactly)
+arb-descriptions --fill-missing-descriptions path/to/file.arb
+
+# CI dry run (same check as arb-metadata --check)
+arb-descriptions --check path/to/file.arb
 
 # Show help
 arb-descriptions --help
@@ -152,6 +165,54 @@ This generates contextual descriptions based on:
 ```
 
 The descriptions are drafts generated from patterns, so review them and edit where needed.
+
+### Placeholder-only metadata blocks
+
+Flutter generates blocks like this for keys with placeholders, with no `description`:
+
+```json
+{
+  "greeting": "Hello {name}",
+  "@greeting": {
+    "placeholders": {
+      "name": { "type": "String", "example": "Jehadur" }
+    }
+  }
+}
+```
+
+By default `arb-descriptions` only fills descriptions that exist but are empty, so a block like the one above is left alone. Pass `--fill-missing-descriptions` to add a description to such blocks too. Only the `description` field is set: `placeholders` and any other existing metadata fields are preserved exactly, and an existing non-empty description is never overwritten.
+
+```bash
+arb-descriptions --fill-missing-descriptions lib/l10n/app_en.arb
+```
+
+### CI check (`--check`)
+
+Both commands accept `--check`, with the same meaning: a dry run that modifies nothing, reports every key that is missing its `@key` metadata block or a usable description (missing, empty, or whitespace-only), exits `0` when everything is clean, and exits non-zero when any issue is found — including an unreadable or invalid file. All files given are checked, not just the first failing one.
+
+```bash
+# Gate a CI job on complete ARB metadata
+arb-metadata --check lib/l10n/app_en.arb lib/l10n/app_bn.arb
+# ...or equivalently:
+arb-descriptions --check lib/l10n/app_en.arb lib/l10n/app_bn.arb
+```
+
+Example output for a file that is not clean:
+
+```
+Checking: lib/l10n/app_en.arb
+✗ lib/l10n/app_en.arb: loginButton: missing metadata block (@loginButton)
+✗ lib/l10n/app_en.arb: greeting: missing description in @greeting
+```
+
+To fix what `--check` reports, run the two steps and check again:
+
+```bash
+arb-metadata lib/l10n/app_en.arb
+arb-descriptions --fill-missing-descriptions lib/l10n/app_en.arb
+arb-descriptions --check lib/l10n/app_en.arb
+```
 
 ## Configuration
 

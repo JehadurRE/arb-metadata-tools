@@ -128,17 +128,90 @@ def generate_description(key: str, value: str) -> str:
         return f"Localization key for {words}"
 
 
-def add_descriptions(file_path: str, verbose: bool = True) -> int:
+def find_metadata_issues(data: Dict[str, Any]) -> List[Tuple[str, str]]:
+    """
+    Find keys that are missing metadata or a description.
+
+    Args:
+        data: Parsed ARB file contents
+
+    Returns:
+        List of (key, problem) tuples, in file order. A key is reported
+        when it has no ``@key`` metadata block, or when that block has no
+        usable ``description`` (missing, empty, whitespace-only, or not a
+        string). ``@@`` entries such as ``@@locale`` are not message keys
+        and are ignored.
+    """
+    issues: List[Tuple[str, str]] = []
+
+    for key in data:
+        # '@key' metadata and '@@locale'-style entries are not message keys
+        if key.startswith('@'):
+            continue
+
+        metadata_key = f'@{key}'
+        if metadata_key not in data:
+            issues.append((key, f'missing metadata block ({metadata_key})'))
+            continue
+
+        metadata = data[metadata_key]
+        description = metadata.get('description') if isinstance(metadata, dict) else None
+        if not isinstance(description, str) or not description.strip():
+            issues.append((key, f'missing description in {metadata_key}'))
+
+    return issues
+
+
+def check_arb_file(file_path: str) -> List[Tuple[str, str]]:
+    """
+    Check an ARB file for keys missing metadata or a description.
+
+    This is a dry run: the file is only read, never modified.
+
+    Args:
+        file_path: Path to the ARB file
+
+    Returns:
+        List of (key, problem) tuples; empty when the file is clean
+
+    Raises:
+        FileNotFoundError: If the ARB file doesn't exist
+        json.JSONDecodeError: If the ARB file is not valid JSON
+    """
+    path = Path(file_path)
+
+    if not path.exists():
+        raise FileNotFoundError(f"ARB file not found: {file_path}")
+
+    with open(path, 'r', encoding='utf-8') as f:
+        data = json.load(f)
+
+    return find_metadata_issues(data)
+
+
+def add_descriptions(file_path: str, verbose: bool = True,
+                     fill_missing_descriptions: bool = False) -> int:
     """
     Add intelligent descriptions to ARB file metadata.
-    
+
+    By default only metadata blocks whose ``description`` is present but
+    empty are filled, exactly as before. With
+    ``fill_missing_descriptions=True``, blocks with no usable description
+    at all are filled too -- for example placeholder-only blocks such as
+    ``"@greeting": {"placeholders": {...}}``. Only the ``description``
+    field is set; ``placeholders`` and every other existing metadata field
+    are left untouched, and an existing non-empty description is never
+    overwritten.
+
     Args:
         file_path: Path to the ARB file
         verbose: Whether to print progress for each key
-        
+        fill_missing_descriptions: Also fill blocks whose description is
+            missing, whitespace-only, or not a string
+
     Returns:
         Number of descriptions added
-        
+
     Raises:
         FileNotFoundError: If the ARB file doesn't exist
         json.JSONDecodeError: If the ARB file is not valid JSON
@@ -160,17 +233,31 @@ def add_descriptions(file_path: str, verbose: bool = True) -> int:
     for key in keys_to_process:
         metadata_key = f'@{key}'
         value = data[key]
-        
-        # Check if metadata exists and has empty description
-        if metadata_key in data:
-            if 'description' in data[metadata_key] and data[metadata_key]['description'] == '':
-                # Generate and add description
-                description = generate_description(key, value)
-                data[metadata_key]['description'] = description
-                updated_count += 1
-                
-                if verbose:
-                    print(f"  {key}: {description[:60]}...")
+
+        metadata = data.get(metadata_key)
+        if not isinstance(metadata, dict):
+            # No metadata block (run arb-metadata first), or a malformed
+            # one we should not overwrite
+            continue
+
+        existing = metadata.get('description')
+        # Default behaviour is unchanged: only an empty description is
+        # filled. Opting in also fills a missing/unusable description,
+        # e.g. inside a placeholder-only block.
+        needs_description = existing == '' or (
+            fill_missing_descriptions
+            and not (isinstance(existing, str) and existing.strip())
+        )
+        if needs_description:
+            # Generate and add description. Only this field is set, so
+            # placeholders and other metadata fields stay exactly as-is.
+            description = generate_description(
+                key, value if isinstance(value, str) else '')
+            metadata['description'] = description
+            updated_count += 1
+
+            if verbose:
+                print(f"  {key}: {description[:60]}...")
     
     # Write back
     with open(path, 'w', encoding='utf-8') as f:
@@ -179,7 +266,7 @@ def add_descriptions(file_path: str, verbose: bool = True) -> int:
     return updated_count
 
 
-def main():
+def main(argv=None) -> int:
     """Main entry point for the script."""
     parser = argparse.ArgumentParser(
         description='Generate intelligent descriptions for ARB localization file metadata',
@@ -189,6 +276,12 @@ Examples:
   arb-descriptions                          # Process default files (lib/l10n/*.arb)
   arb-descriptions file1.arb file2.arb      # Process specific files
   arb-descriptions --verbose file.arb       # Show each description being added
+  arb-descriptions --fill-missing-descriptions file.arb
+                                            # Also fill placeholder-only @key
+                                            # blocks that have no description
+  arb-descriptions --check file.arb         # CI dry run: report keys missing
+                                            # metadata or a description, exit
+                                            # non-zero if any, modify nothing
 
 Default behavior:
   If no files are specified, processes:
@@ -219,14 +312,30 @@ Repository: https://github.com/JehadurRE/arb-metadata-tools
         action='store_true',
         help='Show each description being added'
     )
-    
+
+    parser.add_argument(
+        '--fill-missing-descriptions',
+        action='store_true',
+        help='Also add a description to existing @key blocks that have none '
+             '(e.g. placeholder-only blocks), preserving placeholders and '
+             'other metadata fields. Without this flag, only empty '
+             'descriptions are filled'
+    )
+
+    parser.add_argument(
+        '--check',
+        action='store_true',
+        help='Dry run for CI: report keys missing metadata or a description '
+             'and exit non-zero if any are found, without modifying files'
+    )
+
     parser.add_argument(
         '--version',
         action='version',
         version='arb-metadata-tools 1.1.0'
     )
-    
-    args = parser.parse_args()
+
+    args = parser.parse_args(argv)
     
     # Determine which files to process
     if args.files:
@@ -241,29 +350,67 @@ Repository: https://github.com/JehadurRE/arb-metadata-tools
     print("Intelligent ARB Description Generator")
     print("=" * 50)
     print()
-    
+
+    if args.check:
+        # Dry run for CI: report every issue in every file, modify nothing,
+        # and exit non-zero when anything is missing or unreadable.
+        # --check takes precedence over --fill-missing-descriptions.
+        total_issues = 0
+
+        for arb_file in arb_files:
+            try:
+                print(f"Checking: {arb_file}")
+                issues = check_arb_file(arb_file)
+                for key, problem in issues:
+                    print(f"✗ {arb_file}: {key}: {problem}")
+                if not issues:
+                    print(f"✓ {arb_file}: all keys have metadata and descriptions")
+                total_issues += len(issues)
+                print()
+            except FileNotFoundError as e:
+                print(f"✗ Error: {e}")
+                total_issues += 1
+            except json.JSONDecodeError as e:
+                print(f"✗ Invalid JSON in {arb_file}: {e}")
+                total_issues += 1
+            except Exception as e:
+                print(f"✗ Unexpected error: {e}")
+                total_issues += 1
+
+        print("=" * 50)
+        if total_issues:
+            print(f"✗ Check failed: {total_issues} issue(s) found")
+            return 1
+        print("✓ Check passed: no missing metadata or descriptions")
+        return 0
+
     total_updated = 0
-    
+
     for arb_file in arb_files:
         try:
             print(f"Processing: {arb_file}")
-            count = add_descriptions(arb_file, verbose=args.verbose)
+            count = add_descriptions(
+                arb_file,
+                verbose=args.verbose,
+                fill_missing_descriptions=args.fill_missing_descriptions,
+            )
             total_updated += count
             print(f"✓ Updated {count} descriptions")
             print()
         except FileNotFoundError as e:
             print(f"✗ Error: {e}")
-            sys.exit(1)
+            return 1
         except json.JSONDecodeError as e:
             print(f"✗ Invalid JSON in {arb_file}: {e}")
-            sys.exit(1)
+            return 1
         except Exception as e:
             print(f"✗ Unexpected error: {e}")
-            sys.exit(1)
-    
+            return 1
+
     print("=" * 50)
     print(f"✓ Complete! Updated {total_updated} descriptions total")
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())
