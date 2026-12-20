@@ -168,7 +168,7 @@ Repository: https://github.com/JehadurRE/arb-metadata-tools
     parser.add_argument(
         '--version',
         action='version',
-        version='arb-metadata-tools 1.1.0'
+        version='arb-metadata-tools 1.2.0'
     )
 
     args = parser.parse_args(argv)
