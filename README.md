@@ -251,11 +251,10 @@ The intelligent description generator recognizes:
 
 See [CHANGELOG.md](CHANGELOG.md) for a complete list of changes and release notes for each version.
 
-**Latest Release (v1.1.0):**
-- Added proper `--help` and `--version` command-line arguments
-- Enhanced CLI with `argparse` for better user experience
-- Added `--verbose` flag for detailed output
-- Improved error messages and documentation
+**Latest Release (v1.2.0):**
+- Added `--check` flag on both commands: a dry run for CI that reports keys missing metadata or a description, exits non-zero when any are found, and never modifies files
+- Added `--fill-missing-descriptions` flag on `arb-descriptions`: also add a description to existing `@key` blocks that have none, preserving `placeholders` and other metadata fields exactly
+- Added a test suite (`python -m unittest discover -s tests`)
 
 ## Contributing
 
