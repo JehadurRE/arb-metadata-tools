@@ -143,6 +143,21 @@ class CheckCliTests(ArbTestCase):
                 self.assertIn("missing description", result.stdout)
                 self.assertNotIn("appTitle:", result.stdout)
 
+    def test_check_rejects_non_object_roots_and_continues(self):
+        array = self.write_arb("array.arb", [])
+        string = self.write_arb("string.arb", "")
+        clean = self.write_arb("valid.arb", CLEAN)
+        paths = (array, string, clean)
+        before = [path.read_bytes() for path in paths]
+        for script in self.SCRIPTS:
+            with self.subTest(script=script):
+                result = self.run_cli(script, "--check", *map(str, paths))
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn(f"Invalid ARB in {array}", result.stdout)
+                self.assertIn(f"Invalid ARB in {string}", result.stdout)
+                self.assertIn(str(clean), result.stdout)
+                self.assertEqual([path.read_bytes() for path in paths], before)
+
     def test_check_reports_all_files(self):
         dirty = self.write_arb("app_en.arb", DIRTY)
         clean = self.write_arb("app_bn.arb", CLEAN)
