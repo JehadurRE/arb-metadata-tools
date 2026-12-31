@@ -177,6 +177,7 @@ def check_arb_file(file_path: str) -> List[Tuple[str, str]]:
     Raises:
         FileNotFoundError: If the ARB file doesn't exist
         json.JSONDecodeError: If the ARB file is not valid JSON
+        ValueError: If the top-level JSON value is not an object
     """
     path = Path(file_path)
 
@@ -185,6 +186,9 @@ def check_arb_file(file_path: str) -> List[Tuple[str, str]]:
 
     with open(path, 'r', encoding='utf-8') as f:
         data = json.load(f)
+
+    if not isinstance(data, dict):
+        raise ValueError("expected a JSON object at the top level")
 
     return find_metadata_issues(data)
 
@@ -372,6 +376,9 @@ Repository: https://github.com/JehadurRE/arb-metadata-tools
                 total_issues += 1
             except json.JSONDecodeError as e:
                 print(f"✗ Invalid JSON in {arb_file}: {e}")
+                total_issues += 1
+            except ValueError as e:
+                print(f"✗ Invalid ARB in {arb_file}: {e}")
                 total_issues += 1
             except Exception as e:
                 print(f"✗ Unexpected error: {e}")
